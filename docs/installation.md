@@ -112,26 +112,28 @@ Each one is a few lines: a description and a pointer to the matching skill.
 
 [agents/] holds OpenCode subagent definitions — Markdown files with a
 frontmatter block and the system prompt as the body. The `skills` CLI installs
-skills only, so copy the agent by hand:
+skills only, so copy the agents by hand:
 
 ```bash
 REPO=https://raw.githubusercontent.com/gothchibjo/skills/main
 mkdir -p ~/.config/opencode/agents
-curl -fsSL "$REPO/agents/reviewer.md" \
-  -o ~/.config/opencode/agents/reviewer.md
+for a in reviewer researcher; do
+  curl -fsSL "$REPO/agents/$a.md" -o ~/.config/opencode/agents/$a.md
+done
 ```
 
 For a project-local agent, write the same file to `.opencode/agents/` and commit
-it with the project. To develop the agent from a checkout, symlink it:
+it with the project. To develop an agent from a checkout, symlink it:
 
 ```bash
 REPO=~/Documents/GitHub/gothchibjo/skills
 ln -s "$REPO/agents/reviewer.md" ~/.config/opencode/agents/reviewer.md
+ln -s "$REPO/agents/researcher.md" ~/.config/opencode/agents/researcher.md
 ```
 
 OpenCode scans the agents directory at session start. A file that does not
 appear as a subagent is in the wrong directory or has invalid YAML frontmatter.
-See [agents/README.md] for the reviewer's behaviour and configuration.
+See [agents/README.md] for each agent's behaviour and configuration.
 
 ## Verifying an install
 

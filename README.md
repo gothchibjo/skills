@@ -107,15 +107,16 @@ these — they are a few lines each and trivially copied by hand.
 ## Agents
 
 OpenCode subagent definitions live in [agents/]. They are not skills: the
-`skills` CLI does not install them, so copy the file by hand — same as the
+`skills` CLI does not install them, so copy the files by hand — same as the
 command wrappers.
 
-| Agent      | Mode       | Access    | Purpose                                                                 |
-| :--------- | :--------- | :-------- | :---------------------------------------------------------------------- |
-| [reviewer] | `subagent` | read-only | Independent review of code, docs, requirements, architecture, processes |
+| Agent        | Mode       | Access    | Purpose                                                                 |
+| :----------- | :--------- | :-------- | :---------------------------------------------------------------------- |
+| [reviewer]   | `subagent` | read-only | Independent review of code, docs, requirements, architecture, processes |
+| [researcher] | `subagent` | read-only | Research on technologies, standards and practices, with sources         |
 
-**[agents/README.md]** — what it reviews, how findings are reported, how to
-install and adapt it.
+**[agents/README.md]** — what each agent does, how it reports, how to install
+and adapt it.
 
 ## License
 
@@ -146,5 +147,6 @@ MIT. See [LICENSE]. Vendored third-party skills keep their own copyrights in
 [command/]: command/
 [agents/]: agents/
 [reviewer]: agents/reviewer.md
+[researcher]: agents/researcher.md
 [agents/README.md]: agents/README.md
 [LICENSE]: LICENSE
