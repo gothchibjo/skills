@@ -39,6 +39,7 @@ Example:
 
 ```text
 refactor(licensing,cli): add periodic checks
+
 - Add licensing runner with hourly checks
 - Terminate serve after prolonged verification failures
 - Remove duplicate rag entrypoint
