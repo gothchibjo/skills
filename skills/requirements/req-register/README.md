@@ -18,11 +18,13 @@ loaded only through the state machine.
   already supplied is asked twice.
 - Writes the record skeleton: PART A verbatim, an empty PART B, and skeletons of
   `02-business.md` and `03-technical.yaml` with the four gates at
-  `passed: false`.
+  `passed: false`. When the spec layer resolves, it adds the fifth gate,
+  `spec_synced` (also `false`) and an empty `spec_effects` list.
 - Resolves the glossary paths once per project and records them in the registry
   header: `glossary:` for the writable canon (default
   `requirements/glossary.md`) and `glossary_ref:` for an existing glossary
-  elsewhere, which stays read-only.
+  elsewhere, which stays read-only. It resolves the optional `spec:` path at the
+  same time and records it only when the document already exists.
 - Creates `requirements/stakeholders.md` at a fixed path with an empty registry
   table (`S-<nnn>`); req-elicitation fills the rows.
 - Adds the row to the registry in `requirements/README.md`.
@@ -56,6 +58,10 @@ registers it as one PCR.
 - **Stakeholders are the one registry without an external form.** A fixed
   `requirements/stakeholders.md` keeps identity, role and authority in one
   place; the PCR holds only what each actor wants from that change.
+- **The spec layer is discovered, never created here.** `spec:` comes from the
+  existing key, `requirements/spec.md` or `docs/requirements.md`, in that order.
+  No hit leaves the key out and the pipeline runs without the layer; the `srs`
+  skill creates the document on its first write, not at registration.
 
 ## Install
 
@@ -75,6 +81,7 @@ See [docs/installation.md] for alternative installation methods.
 | It registered one PCR for a bundle | That is the default. Decline the split when you want one record instead.            |
 | Asking for language twice          | The values were supplied; the skill is told to infer from the vision text.          |
 | Wrong glossary path                | The registry header is authoritative: fix `glossary:` / `glossary_ref:` there once. |
+| The spec layer is unexpectedly off | No `spec:` was resolved. Add it to the registry header, pointing at the document.   |
 
 ## License
 

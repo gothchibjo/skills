@@ -42,6 +42,11 @@ type, authority, status); the PCR records only the actors this change concerns,
 what each wants and whether they support, are neutral or block. Identity is
 never re-described per PCR.
 
+When the registry header names `spec:`, the interview starts with [srs] `find`
+on the vision's keywords. Matching rows (id, text, `origin`/`last`) are context,
+not answers: an existing row turns "build this" into a question — change the
+current requirement or add a new one. The whole document is never read.
+
 ## Design decisions worth knowing
 
 - **Facts are the agent's job, decisions are yours.** Anything discoverable from
@@ -72,6 +77,9 @@ never re-described per PCR.
   decisions, so they become questions. The registry row is immutable apart from
   `status`: a changed role appends a new `S-<nnn>` and supersedes the old row; a
   departure is `inactive`, never a deletion.
+- **An existing requirement is prior art, not a decision.** A spec hit is
+  surfaced with its pointer; whether the PCR changes that requirement or adds a
+  new one is the customer's call, never assumed from a keyword match.
 
 ## Install
 
@@ -95,6 +103,7 @@ See [docs/installation.md] for alternative installation methods.
 | An `(unresolved)` item blocks freeze         | Resolve it in the Assumptions Ledger, or accept that freeze will refuse.                    |
 | It stopped on a term you thought was defined | The canon defines it differently. Answer the question; the definition is never overwritten. |
 | The requester is missing from the slice      | It must appear there. Add the row; the requester is never implied.                          |
+| It asks whether a feature already exists     | The spec layer found a candidate row. Answer: change that requirement or add a new one.     |
 
 ## License
 
@@ -104,5 +113,6 @@ MIT. See [LICENSE].
 
 [req-workflow]: ../req-workflow/
 [grilling]: ../../grilling/
+[srs]: ../../srs/
 [docs/installation.md]: ../../../docs/installation.md
 [LICENSE]: ../../../LICENSE

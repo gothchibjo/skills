@@ -24,16 +24,19 @@ Two events, both in `03-technical.yaml`.
 | `guard_conditions`    | Seeded from constraints; every `(unresolved)` assumption becomes a guard                    |
 | `size_hint`           | `xs`–`l` heuristic from breadth and dependency count                                        |
 | `glossary`            | Load-bearing terms, definitions copied from the PCR's terms slice                           |
+| `spec_effects`        | Optional: one `create / modify / retire / none` entry per BR for the living spec            |
 
 Then it re-reads and parses the YAML it just wrote, and reports a coverage
 table: orphans on both sides, acceptance criteria that cannot be checked,
-unresolved assumptions carried forward as guards, glossary terms included and
-any open conflict.
+unresolved assumptions carried forward as guards, glossary terms included, any
+open conflict and, when the spec layer is on, the `BR → op → SR` effect list.
 
 **`freeze` — seal.** Allowed only when the BR is `approved`, the Assumptions
-Ledger has no `(unresolved)` items, and no glossary conflict is open. Sets
-`status: frozen`, records who and when, and flips
-`requirement_freeze.passed: true`.
+Ledger has no `(unresolved)` items, and no glossary conflict is open. With the
+spec layer on, every BR must also have at least one `spec_effects` entry and the
+`spec_synced` gate must exist at `false`. It sets `status: frozen`, records who
+and when, and flips `requirement_freeze.passed: true`. `spec_synced` stays
+`false`: the document is as-built and is applied at `complete`.
 
 ## Design decisions worth knowing
 
@@ -58,8 +61,13 @@ Ledger has no `(unresolved)` items, and no glossary conflict is open. Sets
   refused, because a scope change at that point is a new PCR (change control).
 - **It never touches the requirements.** `01-vision.md` and `02-business.md` are
   read-only here.
+- **Spec effects are declared, not applied.** With `spec:` set, each BR gets an
+  effect and a target row is found by grep, never guessed. `expect` records the
+  row's current pointer, so a later conflict is detected instead of overwritten.
+  A new domain is a human decision: `create` must name an existing `##` area.
 - **The gates it does not own stay false.** `plan_approval`,
   `verification_evidence` and `guard_conditions` are flipped by Phase 2.
+  `spec_synced`, when present, is flipped by `req-verification` at `complete`.
 
 ## Install
 
@@ -78,6 +86,7 @@ See [docs/installation.md] for alternative installation methods.
 | Generation refused                 | The BR is still `draft`. It must reach `proposed` first.                                        |
 | A `proposed` BR produced thin REQs | Expected — approve the BR, then regenerate for the full field set.                              |
 | Freeze refused                     | The named condition is unmet: approve the BR, resolve the ledger, or resolve the term conflict. |
+| Freeze refused on spec coverage    | Every BR needs a `spec_effects` entry; `none` needs a reason.                                   |
 | A term used in a REQ is undefined  | Reported, not invented: add it to the terms slice (and the canon) first.                        |
 | YAML will not parse                | It re-parses before reporting; fix the reported error before proceeding.                        |
 

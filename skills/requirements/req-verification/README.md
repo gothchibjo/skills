@@ -32,10 +32,18 @@ event that moves the plan to `status: verifying`:
 
 **`complete` — close the gate.** Allowed only when every REQ in the frozen YAML
 has a `done` or explicitly `waived` row and all four `pipeline_gates` already
-read `passed: true`. It then flips
+read `passed: true` — plus the optional `spec_synced` when the spec layer is on.
+It then applies the contract's `spec_effects` through the [srs] skill, flips
+`pipeline_gates.spec_synced.passed: true` when that gate exists, flips
 `pipeline_gates.verification_evidence.passed: true`, sets `04-plan.md` to
 `done`, and appends the traceability chain
-`BR-<n> → REQ-<n> → evidence artifact` for every REQ.
+`BR-<n> → REQ-<n> → evidence artifact` for every REQ, naming the affected
+`SR-<n>` ids when the spec is on.
+
+A spec conflict refuses `complete`: the target row changed after the effect was
+authored, so the apply stops instead of overwriting. A contract frozen before
+the spec was enabled has no `spec_effects` and no gate; it is skipped with a
+warning, not blocked.
 
 ## Design decisions worth knowing
 
@@ -49,6 +57,9 @@ read `passed: true`. It then flips
   chain is reported explicitly, including at `complete`.
 - **A gap is not fixed by editing the contract.** Changing a REQ to match the
   evidence is refused and routed to change control (REQ-015) via [req-workflow].
+- **The living spec is applied here, not at `freeze`.** `srs` writes the
+  document, then this skill flips `spec_synced`. A partial apply is a bug: the
+  batch is validated whole before the first write.
 
 ## Install
 
@@ -62,12 +73,13 @@ See [docs/installation.md] for alternative installation methods.
 
 ## Troubleshooting
 
-| Symptom                           | Fix                                                                            |
-| :-------------------------------- | :----------------------------------------------------------------------------- |
-| A REQ stays `open`                | Its evidence does not match the declared method. Produce the right artifact.   |
-| `complete` refused                | The REQs lacking evidence are named.                                           |
-| You need to waive something       | Mark it `waived` with a reason; it is allowed, but it is recorded, not hidden. |
-| It refuses to "fix" a failing REQ | Correct — that would edit a frozen contract. Open a change-request PCR.        |
+| Symptom                             | Fix                                                                                |
+| :---------------------------------- | :--------------------------------------------------------------------------------- |
+| A REQ stays `open`                  | Its evidence does not match the declared method. Produce the right artifact.       |
+| `complete` refused                  | The REQs lacking evidence are named.                                               |
+| You need to waive something         | Mark it `waived` with a reason; it is allowed, but it is recorded, not hidden.     |
+| `complete` refused on `spec_synced` | The spec apply conflicted or a BR has no effect. Re-read the row and fix `expect`. |
+| It refuses to "fix" a failing REQ   | Correct — that would edit a frozen contract. Open a change-request PCR.            |
 
 ## License
 
@@ -77,5 +89,6 @@ MIT. See [LICENSE].
 
 [req-develop]: ../req-develop/
 [req-workflow]: ../req-workflow/
+[srs]: ../../srs/
 [docs/installation.md]: ../../../docs/installation.md
 [LICENSE]: ../../../LICENSE

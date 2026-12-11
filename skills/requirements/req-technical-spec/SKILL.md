@@ -23,12 +23,17 @@ PCR. Cost rules R1–R6 from req-workflow apply.
   mapping, and this is the one event that legitimately needs all of it. Do not
   read `01-vision.md`: sources already reach you through the BRs' `traces to`
   lines.
+- `spec:` (optional): when the registry header names one, grep the spec for the
+  behavior of each BR to find the effect target and its `expect` pointer. Never
+  read the whole document: a few rows per BR is enough, and a hit is a
+  candidate, not a decision (see §Spec effects).
 - `freeze`: read the top-level keys of `03-technical.yaml`, its `glossary`
   block, and the **Terms Used in This PCR** slice of `02-business.md` — both are
   small and bounded, and the slice is what the conflict check compares against
   the canon. Resolve every `G-<nnn>` in the slice by grepping the canon, then
   grep the ledger in the record's `02-business.md` for `(unresolved)`. Do not
-  re-read the generated REQ set.
+  re-read the generated REQ set. When `spec:` is set, also check the
+  `spec_effects` coverage and the `spec_synced` gate.
 - Glossary: grep the canon named by the registry header (`glossary:`, default
   `requirements/glossary.md`, plus read-only `glossary_ref:`) for each term in
   play. Never read it whole.
@@ -42,8 +47,8 @@ Map every business requirement to REQ entries.
 - `approved` → full generation (all fields below).
 - `proposed` → structural draft only:
   `id, traces_to, type, title, description, priority, acceptance_criteria`; omit
-  `verification`, `guard_conditions`, `size_hint`, `glossary`. Report that a
-  full regeneration is required after approval.
+  `verification`, `guard_conditions`, `size_hint`, `glossary`, `spec_effects`.
+  Report that a full regeneration is required after approval.
 - `draft` → do not generate; report that the BR document must reach at least
   `proposed` first.
 
@@ -94,7 +99,7 @@ Map every business requirement to REQ entries.
   ```yaml
   glossary:
     - id: G-001
-      term: заказ
+      term: order
       definition: <copied from 02-business.md>
   ```
 
@@ -102,6 +107,40 @@ Map every business requirement to REQ entries.
 
 - A conflict already recorded as `(unresolved)` in the Assumptions Ledger is a
   freeze blocker; do not duplicate it as a guard condition.
+
+### Spec effects (optional)
+
+When the registry header names `spec:`, every `BR-<n>` gets at least one entry
+in the top-level `spec_effects` list. Skip this section when `spec:` is absent.
+
+```yaml
+spec_effects:
+  - br: BR-01
+    op: modify # create | modify | retire | none
+    sr: SR-017 # modify/retire
+    text: "..." # create/modify: the current requirement wording
+    expect: PCR-0002/BR-04 # modify/retire: the row's current pointer
+  - br: BR-02
+    op: none
+    note: "internal refactor, no product behavior"
+```
+
+- `op` is the BR's effect on the product, not on the code: `create` a behavior
+  the spec does not have, `modify` an existing row, `retire` a removed row,
+  `none` only when the product's visible behavior does not change (a reason is
+  required).
+- Find the target by grepping the spec for the behavior. One clear row → use it.
+  Two plausible rows, or a new behavior that might duplicate one → ask; a
+  duplicate is a `modify`, never a second `create`.
+- `expect` is the non-empty pointer of the target row (`last`, else `origin`) —
+  the concurrency check the apply will enforce.
+- `create` needs the existing `##` area the row belongs to; never invent a
+  domain.
+- A BR mapping to several rows gets several entries. Every BR needs at least one
+  entry; the coverage report lists `BR → op → SR` (ids only) and flags any
+  ambiguous mapping as an open question.
+- Do not apply the effects here and do not edit the spec: the document is
+  as-built, and `req-verification` applies the list at `complete`.
 
 ### Write and verify
 
@@ -114,26 +153,30 @@ Map every business requirement to REQ entries.
   error is the only signal you need.
 - Coverage report: return it to req-workflow, which shows it — BR→REQ mapping as
   a two-column table of ids, plus orphans, non-verifiable acceptance criteria,
-  unresolved assumptions carried as guards, glossary terms included and any open
-  conflict. Ids and counts only — no restating descriptions.
-- Do not modify `01-vision.md` or `02-business.md`.
+  unresolved assumptions carried as guards, glossary terms included, any open
+  conflict, and — when the spec is enabled — the `BR → op → SR` effect list. Ids
+  and counts only — no restating descriptions.
+- Do not modify `01-vision.md`, `02-business.md`, or the spec.
 
 ## Event: freeze — seal
 
-Allowed only when all three hold:
+Allowed only when these hold:
 
 - BR status = `approved`;
 - the Assumptions Ledger has no `(unresolved)` items;
-- the terms slice has no open conflict with the canon.
+- the terms slice has no open conflict with the canon;
+- when `spec:` is set: every BR has at least one `spec_effects` entry, and
+  `pipeline_gates.spec_synced` exists with `passed: false`.
 
 Otherwise refuse and name the failing gate (approve the BR, resolve the ledger,
-or resolve the term conflict). Before sealing, check that every `glossary` entry
-in the YAML matches the definition in `02-business.md`; a mismatch is drift —
-refuse and regenerate. On success:
+resolve the term conflict, or complete the spec effects). Before sealing, check
+that every `glossary` entry in the YAML matches the definition in
+`02-business.md`; a mismatch is drift — refuse and regenerate. On success:
 
 - Edit the YAML in place: `status: frozen`, `frozen_by: <who>`,
   `frozen_at: <today>`, `pipeline_gates.requirement_freeze.passed: true`. Change
-  those keys only.
+  those keys only. When the spec layer is on, `pipeline_gates.spec_synced` stays
+  `false`: the document is as-built and is applied at `complete`.
 - A frozen spec is sealed: later `technical` events are refused — scope change
   at this point requires a new PCR (change control, Phase 2).
 - Report `frozen` back to req-workflow.

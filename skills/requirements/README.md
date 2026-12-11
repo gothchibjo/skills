@@ -4,6 +4,12 @@ Eight skills that are one process in two phases. They do not work apart — the
 entry point dispatches the phases, and the phases read what the entry point
 wrote. Install the family.
 
+Optionally, the separate [srs] skill keeps a living, as-built requirements
+specification for the product and lets the pipeline update it at `complete`. It
+is not part of the family and not required: without it, the pipeline behaves
+exactly as described here. See
+[Optional: the living specification](#optional-the-living-specification).
+
 > The `requirements/` folder in this repository is just a container for these
 > skills. It is unrelated to the `requirements/` folder the skills create in
 > _your_ project.
@@ -61,6 +67,42 @@ Three things worth knowing before you type any of it:
 - Both cycles are resumable. State lives in the record files, so any session
   continues by reading the folder.
 
+## Optional: the living specification
+
+The pipeline tracks one PCR at a time. A product also needs one current list of
+everything it implements. [srs] maintains that list as a single Markdown
+document; the pipeline can update it automatically.
+
+The integration is opt-in and one key wide: put `spec:` in the header of
+`requirements/README.md`, pointing at the document. From then on:
+
+- `req-register` records `spec:` and adds the fifth gate, `spec_synced`, to the
+  contract skeleton;
+- `req-technical-spec` declares `spec_effects` in `03-technical.yaml` — one
+  `create | modify | retire | none` entry per BR, with an `expect` pointer on
+  changes;
+- `req-verification` applies the batch through `srs` at `complete` and flips
+  `spec_synced`. A row changed by another PCR since the effect was authored is a
+  conflict: the apply refuses instead of overwriting.
+
+```yaml
+spec_effects:
+  - br: BR-01
+    op: modify
+    sr: SR-017
+    text: "Lamp glows blue"
+    expect: PCR-0002/BR-04
+  - br: BR-02
+    op: none
+    note: "internal refactor, no product behavior"
+```
+
+The document is as-built, not as-designed: it is written at `complete`, never at
+`freeze`, so a sealed but unimplemented contract does not leak into it. Without
+`spec:`, no `spec_effects`, no `spec_synced`, and the four-gate process is
+unchanged. Contracts frozen before the spec was enabled are skipped with a
+warning.
+
 ## Key rules
 
 1. Development does not start without a frozen contract, and no REQ is
@@ -79,6 +121,9 @@ Three things worth knowing before you type any of it:
 7. An actor is identified once, in `requirements/stakeholders.md`, and the PCR
    records only their interest and position. Ambiguous approval authority stops
    `approve`; every other roster inconsistency is a warning.
+8. With the optional spec layer on, `srs` is the only writer of the living
+   specification, and only at `complete`. The declared `spec_effects` are as
+   sealed as the REQ texts.
 
 ## How it is wired
 
@@ -156,21 +201,28 @@ existing project glossary found elsewhere is recorded as read-only
 each PCR records only the actors this change concerns, their interest and
 position.
 
+When the optional spec layer is on, `spec:` in the same header points at the
+third project-wide artifact — the living specification, written by `srs`. It is
+a normal committed file. When the key is absent, the file may still exist for
+the skill used standalone; the pipeline simply does not touch it.
+
 ```text
 requirements/
-  README.md        registry: one row per PCR, glossary paths   req-register, then every transition
+  README.md        registry: one row per PCR, glossary and spec paths  req-register, then every transition
   glossary.md      project-wide glossary, append-only          req-elicitation
   stakeholders.md  project-wide actor registry                req-register, then req-elicitation
+  spec.md          living requirements spec (optional)        srs, at complete
   PCR-NNNN-<slug>/
     01-vision.md   PART A verbatim vision (immutable)  req-register
                    PART B clarification log           req-elicitation, append-only
     02-business.md BR: draft → proposed → approved     req-elicitation, approved at the event
                    terms and stakeholders for this PCR req-elicitation
     03-technical.yaml  machine-readable REQs           req-technical-spec; gates flipped in place
+                       plus spec_effects when spec: is set
     04-plan.md     plan, guard log, evidence matrix    req-plan, req-guards, req-verification
 ```
 
-## The four gates
+## The gates
 
 Each gate is flipped by the skill that owns it, never by hand, and only in this
 order:
@@ -181,9 +233,17 @@ order:
 | `plan_approval`         | `req-plan`           | a human approved the plan                 |
 | `guard_conditions`      | `req-guards`         | every REQ's latest check passes           |
 | `verification_evidence` | `req-verification`   | every REQ carries matching evidence       |
+| `spec_synced`           | `req-verification`   | the living spec reflects the contract     |
 
-A frozen contract's REQ texts are sealed. Changing scope mid-flight is a new PCR
-routed back through `req-workflow`, not an edit to the YAML.
+The fifth gate exists only when `spec:` is configured. It is created `false` at
+registration, stays `false` through `freeze`, and is flipped only after `srs`
+applies the contract's `spec_effects` at `complete`. A contract frozen before
+the spec was enabled has no `spec_effects` and no gate: it is skipped with a
+warning, not blocked.
+
+A frozen contract's REQ texts and `spec_effects` are sealed. Changing scope
+mid-flight is a new PCR routed back through `req-workflow`, not an edit to the
+YAML.
 
 ## Install
 
@@ -203,6 +263,13 @@ npx skills add gothchibjo/skills -g -a opencode \
 The `/requirements` and `/develop` command wrappers are not installed by the CLI
 — copy [requirements.md] and [develop.md] into your agent's `command/` directory
 by hand. See [docs/installation.md] for alternative installation methods.
+
+For the optional living specification, install [srs] separately and, if you want
+the `/spec` wrapper, copy [spec.md] as well:
+
+```bash
+npx skills add gothchibjo/skills -g -a opencode --skill srs
+```
 
 ## Conventions
 
@@ -229,5 +296,7 @@ MIT. See [LICENSE].
 [grilling]: ../grilling/
 [requirements.md]: ../../command/requirements.md
 [develop.md]: ../../command/develop.md
+[spec.md]: ../../command/spec.md
+[srs]: ../srs/
 [docs/installation.md]: ../../docs/installation.md
 [LICENSE]: ../../LICENSE

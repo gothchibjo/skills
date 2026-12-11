@@ -22,7 +22,9 @@ memory: any session can pick a PCR back up by reading the files.
 - `requirements/README.md` — registry: one row per PCR
   (`| PCR | Title | Status | Updated |`). Its header carries the glossary paths:
   `glossary:` (writable canon, default `requirements/glossary.md`) and optional
-  `glossary_ref:` (an existing project glossary elsewhere, read-only).
+  `glossary_ref:` (an existing project glossary elsewhere, read-only), plus the
+  optional `spec:` path — the living requirements specification maintained by
+  the `srs` skill.
 - `requirements/glossary.md` — project-wide canonical glossary, append-only,
   `G-<nnn>` ids. Written in Phase 1 by req-elicitation; never written in
   Phase 2.
@@ -37,7 +39,8 @@ memory: any session can pick a PCR back up by reading the files.
   `revisions[]`, `approved_by/at`, plus the Terms Used in This PCR and
   Stakeholders for This Change slices.
 - `.../03-technical.yaml` — machine-readable technical spec: `draft → frozen`;
-  carries the 4 pipeline gates.
+  carries the four pipeline gates and, when the spec layer is on, the fifth
+  `spec_synced` gate plus `spec_effects`.
 
 ## States (canonical, in `01-vision.md` front matter `status`)
 
@@ -56,8 +59,8 @@ memory: any session can pick a PCR back up by reading the files.
 Classification needs metadata, not documents. Read:
 
 - `01-vision.md` and `02-business.md` front matter (`status`);
-- the target PCR's registry row, and the `glossary:` / `glossary_ref:` keys in
-  the registry header;
+- the target PCR's registry row, and the `glossary:` / `glossary_ref:` / `spec:`
+  keys in the registry header;
 - `03-technical.yaml` top-level keys and `pipeline_gates` only — never the
   `requirements[]` array.
 
@@ -176,3 +179,7 @@ by reference instead of restating them.
   approval authority stops `approve`. A duplicate actor row, an inactive
   participant or conflicting positions are reported and asked, never blocking.
   The registry is a roster, not history: rows change only by `status`.
+- The optional spec layer is declared, not written, in Phase 1: with `spec:` in
+  the registry header, `technical` authors `spec_effects` and `freeze` checks
+  their BR coverage. The document itself is as-built and is updated by
+  `req-verification` at `complete`, never here.

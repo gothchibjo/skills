@@ -24,10 +24,11 @@ message into an event, and dispatches the matching phase skill.
 | :----------------------------- | :------------------------------------------------------------------------------------------ |
 | `01-vision.md`                 | PART A verbatim vision (immutable) + PART B Clarification Log (append-only)                 |
 | `02-business.md`               | The BR document: `draft → proposed → approved`, `revisions[]`, terms and stakeholder slices |
-| `03-technical.yaml`            | Machine-readable REQs and the four pipeline gates                                           |
+| `03-technical.yaml`            | Machine-readable REQs and the pipeline gates; `spec_effects` when the spec layer is on      |
 | `04-plan.md`                   | Phase 2: the development record (written by [req-develop])                                  |
 | `requirements/glossary.md`     | Project-wide canonical glossary, append-only (`G-<nnn>`)                                    |
 | `requirements/stakeholders.md` | Project-wide stakeholder registry (`S-<nnn>`), rows immutable except `status`               |
+| `requirements/spec.md`         | Optional living requirements specification, maintained by [srs]                             |
 
 ## Events
 
@@ -56,11 +57,17 @@ with the list of legal events, never silently coerced.
   registry row is updated with the new status and date.
 - **Freezing has three conditions**, not one: the BR must be `approved`, the
   Assumptions Ledger must have no unresolved items, and no glossary conflict may
-  be open. All are re-checked inside the phase skill.
+  be open. All are re-checked inside the phase skill. With the optional spec
+  layer on, a fourth is added: every BR must have a `spec_effects` entry.
 - **The glossary is canonical once and snapshotted per PCR.** The registry
   header names the writable canon (`glossary:`) and, when the project already
   has a glossary, a read-only `glossary_ref:`. Each PCR copies the definitions
   it uses, so a frozen contract keeps its meaning even after the canon evolves.
+- **The living spec is optional and declared, not written, here.** `spec:` in
+  the same header points at the product's as-built requirements document. Phase
+  1 only declares the contract's `spec_effects`; the document is updated at
+  Phase 2 `complete`, so a sealed but unimplemented contract never enters it.
+  Without `spec:`, nothing about this process changes.
 - **Stakeholders live in a roster, the PCR keeps the interest.** Identity, role
   and authority are project-wide (`S-<nnn>`); what each side wants from _this_
   change stays in the PCR. Only ambiguous approval authority blocks — the named
@@ -109,6 +116,7 @@ MIT. See [LICENSE].
 <!-- refs -->
 
 [req-develop]: ../req-develop/
+[srs]: ../../srs/
 [command/requirements.md]: ../../../command/requirements.md
 [docs/installation.md]: ../../../docs/installation.md
 [LICENSE]: ../../../LICENSE

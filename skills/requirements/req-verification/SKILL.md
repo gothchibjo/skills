@@ -27,7 +27,8 @@ Read only what the event needs:
 - `complete`: the full REQ id list (`grep 'id: REQ-' 03-technical.yaml`), each
   REQ's `traces_to` (for the chain), the `## Evidence Matrix`, and
   `pipeline_gates`. A REQ id with no `done`/`waived` row is the only thing you
-  need to know about its body.
+  need to know about its body. When `spec:` is set, also `spec_effects` and the
+  targeted spec rows by grep (id, pointer) — never the whole document.
 
 ## Event: verify — record evidence per REQ
 
@@ -58,21 +59,34 @@ Rules:
 ## Event: complete — close the gate
 
 Allowed only when every REQ in `03-technical.yaml` has a `done` (or explicitly
-`waived`) matrix row **and** all four `pipeline_gates` already read
-`passed: true`. Refuse, naming the failing condition, if any gate is not true.
-On success:
+`waived`) matrix row, the gates owned by earlier phases (`requirement_freeze`,
+`plan_approval`, `guard_conditions`) read `passed: true`, and the optional spec
+step succeeds. Refuse, naming the failing condition, if any gate is not true.
 
-- Edit `03-technical.yaml` in place:
-  `pipeline_gates.verification_evidence.passed: true`. One key.
-- `04-plan.md`: `status: done`; append the traceability chain report: for every
-  REQ show `BR-<n> → REQ-<n> → evidence artifact` (REQ-014). One line per REQ,
-  ids and artifact names only. Every gap in the chain is listed explicitly —
-  never hidden.
-- Return to req-develop: the gate status read from the YAML, the traceability
-  chain, and that the contract is fully executed (`plan_approval`,
-  `guard_conditions`, `verification_evidence`, and `requirement_freeze` all
-  passed).
+1. **Spec (optional, `spec:` set).** Apply the frozen `spec_effects` through the
+   `srs` skill; read the target rows by grep, not the whole document. On
+   `conflict` or `invalid`, refuse, stay in `verifying`, and report the row and
+   the expected pointer. On `applied`, edit `03-technical.yaml`:
+   `pipeline_gates.spec_synced.passed: true`. A contract frozen before the spec
+   was enabled has no `spec_effects` and no gate: skip with a warning, do not
+   block, do not add keys. A `waived` REQ that leaves a declared effect
+   unrealized is a gap: report it and refuse until the spec is corrected or the
+   waiver is routed as a new PCR. Only `srs` writes the document — never edit it
+   by hand here.
+2. **Flip the evidence gate.** Edit `03-technical.yaml` in place:
+   `pipeline_gates.verification_evidence.passed: true`. One key.
+3. **Require every gate.** All four gates — plus `spec_synced` when present —
+   must now read `passed: true`. Refuse otherwise.
+4. **Close.** `04-plan.md`: `status: done`; append the traceability chain
+   report: for every REQ show `BR-<n> → REQ-<n> → evidence artifact` (REQ-014),
+   and, when the spec is on, the affected `SR-<n>` ids. One line per REQ, ids
+   and artifact names only. Every gap in the chain is listed explicitly — never
+   hidden.
+5. Return to req-develop: the gate status read from the YAML, the traceability
+   chain, and that the contract is fully executed (`requirement_freeze`,
+   `plan_approval`, `guard_conditions`, `verification_evidence`, and
+   `spec_synced` when present).
 
 Refuse otherwise, naming the REQs still lacking evidence or the gate that is not
-true. Never flip the gate while any REQ is open, and never remedy a gap by
-editing a frozen REQ (REQ-015 → change control via req-workflow).
+true. Never flip a gate while any REQ is open, and never remedy a gap by editing
+a frozen REQ (REQ-015 → change control via req-workflow).

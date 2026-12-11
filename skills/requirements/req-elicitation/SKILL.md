@@ -34,6 +34,10 @@ phase needs.
   keeps growing.
 - **An actor in play.** grep `requirements/stakeholders.md` for the name — never
   read the roster whole.
+- **The optional spec.** When the registry header names `spec:`, call `srs find`
+  with the vision's keywords before round 1 and use the returned rows (id, text,
+  `origin`/`last`) as context: an existing row turns "build this" into "change
+  that". Never read the whole document.
 - **`status`-style resume.** Front matter, the awaiting marker and the open
   questions from grep are enough; no body reads.
 
@@ -72,6 +76,9 @@ whole frontier in one round: number each question and give a recommended answer
 - A term that the canon or `glossary_ref:` defines differently (same term or
   alias, other meaning) is a contradiction: ask a numbered question quoting both
   definitions. Never resolve it by overwriting the canon.
+- A spec row found by `srs find` means the product may already implement the
+  behavior. That is a question, not an assumption: ask whether this PCR changes
+  the existing requirement or adds a new one.
 - Who is affected, who decides, who can block, and what each wants from this
   change are domain decisions: ask them. Never infer a person's role or
   authority.
@@ -121,9 +128,9 @@ sections whose text did not change.
   `S-<nnn>` id; the requester from `01-vision.md` must appear.
 
   ```markdown
-  | id    | actor       | interest in this change               | position |
-  | :---- | :---------- | :------------------------------------ | :------- |
-  | S-001 | Бухгалтерия | Нужен экспорт с НДС, иначе не подпишет | blocks   |
+  | id    | actor      | interest in this change                | position |
+  | :---- | :--------- | :------------------------------------- | :------- |
+  | S-001 | Accounting | Needs VAT export, or will not sign off | blocks   |
   ```
 
   `position`: `supports | neutral | blocks`. Identity, role and authority live
@@ -135,10 +142,10 @@ sections whose text did not change.
   is the seal, so later canon edits cannot change what this contract means.
 
   ```markdown
-  | id    | term      | definition (as used) | origin          |
-  | :---- | :-------- | :------------------- | :-------------- |
-  | G-001 | заказ     | ...                  | canon           |
-  | G-014 | предзаказ | ...                  | new in PCR-0001 |
+  | id    | term     | definition (as used) | origin          |
+  | :---- | :------- | :------------------- | :-------------- |
+  | G-001 | order    | ...                  | canon           |
+  | G-014 | preorder | ...                  | new in PCR-0001 |
   ```
 
 - **Assumptions Ledger** — table: assumption/decision, source (`[V §x]` /
@@ -174,9 +181,9 @@ it does not exist, create it with the heading `# Project Glossary` and this
 table header. One table, append-only:
 
 ```markdown
-| id    | term  | aliases | definition | source              | status |
-| :---- | :---- | :------ | :--------- | :------------------ | :----- |
-| G-001 | заказ | order   | ...        | PCR-0001/2026-11-25 | active |
+| id    | term  | aliases        | definition | source              | status |
+| :---- | :---- | :------------- | :--------- | :------------------ | :----- |
+| G-001 | order | purchase order | ...        | PCR-0001/2026-11-25 | active |
 ```
 
 - Match by id, then by term or alias, case-insensitively. A term already defined
@@ -202,9 +209,9 @@ table header. One table, append-only:
 `requirements/stakeholders.md`, one table. Rows are immutable except `status`:
 
 ```markdown
-| id    | actor       | role         | type     | authority      | status | source              |
-| :---- | :---------- | :----------- | :------- | :------------- | :----- | :------------------ |
-| S-001 | Бухгалтерия | finance team | internal | decision-maker | active | PCR-0001/2026-11-25 |
+| id    | actor      | role         | type     | authority      | status | source              |
+| :---- | :--------- | :----------- | :------- | :------------- | :----- | :------------------ |
+| S-001 | Accounting | finance team | internal | decision-maker | active | PCR-0001/2026-11-25 |
 ```
 
 - `type`: `internal | external`; `authority`:
@@ -227,5 +234,6 @@ table header. One table, append-only:
 
 Return a compact result: the round text verbatim when a CL is awaiting answers
 (req-workflow shows it), BR composed (ready for `br_review`), or an error. Name
-any open glossary conflict, the terms added to the canon, and the stakeholder
-rows added or changed. Do not address the user — req-workflow owns that.
+any open glossary conflict, the terms added to the canon, the stakeholder rows
+added or changed, and the spec rows consulted when `spec:` is set. Do not
+address the user — req-workflow owns that.
