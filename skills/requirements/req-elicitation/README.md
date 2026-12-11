@@ -27,7 +27,13 @@ ambiguity, contradiction and missing detail all become questions.
 Once the frontier is empty it stops asking and authors `02-business.md`: Context
 & Goals, Stakeholders for This Change, Terms Used in This PCR, **Assumptions
 Ledger**, Non-Goals, and the atomic BRs sorted `must` → `should` → `could`, each
-traced to `[V §x]` and `[CL-n]`.
+traced to `[V §x]` and `[CL-n]` and linked to exactly one `PRD-<nnn>`.
+
+Before the BR can move to `br_review`, [req-prd] analyses the impact on the
+product baseline. It returns a proposed PRD for every BR, the current text of
+each affected requirement and any conflict with another PCR. Conflicts become
+questions. Once the mapping is clean, [req-prd] writes one mutable draft
+version per BR; the draft never replaces the current product requirement.
 
 Terms are maintained in two places on purpose. `requirements/glossary.md` is the
 project-wide canon: new terms are appended there with stable `G-<nnn>` ids, and
@@ -36,16 +42,18 @@ existing ones are referenced by id. A term found only in a read-only
 of the definitions it uses — the copy is the seal, so later canon edits cannot
 change a frozen contract.
 
+Business domains are a flat project registry in `requirements/domains.md`:
+`DOM-<nnn>`, term, definition, source and status. A BR's optional `domain` line
+is filled only from an `active` row. A single fitting domain is assigned
+automatically; several candidates are recorded in the Clarification Log; no fit
+or an open choice leaves the field out. A project representative confirms a
+domain's name and boundaries, and the file appears on the first confirmed row.
+
 Stakeholders follow the same split without the seal.
 `requirements/stakeholders.md` is the project roster (`S-<nnn>`: actor, role,
 type, authority, status); the PCR records only the actors this change concerns,
 what each wants and whether they support, are neutral or block. Identity is
 never re-described per PCR.
-
-When the registry header names `spec:`, the interview starts with [srs] `find`
-on the vision's keywords. Matching rows (id, text, `origin`/`last`) are context,
-not answers: an existing row turns "build this" into a question — change the
-current requirement or add a new one. The whole document is never read.
 
 ## Design decisions worth knowing
 
@@ -63,6 +71,19 @@ current requirement or add a new one. The whole document is never read.
   atomic concern each, then cross-checked for internal contradictions. A
   contradiction is resolved by asking or marked unresolved — never quietly
   dropped.
+- **Atomicity is testable.** One BR names one observable outcome or rule; its
+  acceptance criteria all verify that outcome. Anything independently
+  acceptable, rejectable, prioritizable or changeable is split. UI/API/storage
+  differences stay in one BR; independent prerequisites become a separate BR
+  with `depends on`.
+- **Every BR has one product requirement.** The BR carries exactly one
+  `- prd: PRD-NNN` line. The PRD history records whether the requirement was
+  created, changed, removed or reinstated; the BR does not repeat the operation.
+- **No-op BRs do not exist.** A BR that only confirms existing behaviour is not
+  a business requirement. A PCR with no product effect is technical work.
+- **Non-functional requirements are asked about explicitly.** If the PCR has no
+  functional change but carries a non-functional system requirement, the skill
+  asks whether it belongs in the product baseline. It is never dropped silently.
 - **"Enough for now" still produces a document.** With a non-empty frontier, the
   missing items move into the Assumptions Ledger as `(unresolved)` and the BR is
   authored anyway.
@@ -73,13 +94,13 @@ current requirement or add a new one. The whole document is never read.
   ledger entry, and that entry blocks freeze. Reshaping a definition requires
   your explicit answer; the canon is append-only and old rows only change
   `status` (`superseded-by G-<nnn>`).
+- **A domain is assigned from the registry, never invented.** One active row
+  matches a BR's rule or outcome; ambiguity is a logged decision, and an
+  unknown, inactive or superseded domain is an error rather than a new row.
 - **Stakeholder identity is asked, not inferred.** Role, type and authority are
   decisions, so they become questions. The registry row is immutable apart from
   `status`: a changed role appends a new `S-<nnn>` and supersedes the old row; a
   departure is `inactive`, never a deletion.
-- **An existing requirement is prior art, not a decision.** A spec hit is
-  surfaced with its pointer; whether the PCR changes that requirement or adds a
-  new one is the customer's call, never assumed from a keyword match.
 
 ## Install
 
@@ -103,7 +124,9 @@ See [docs/installation.md] for alternative installation methods.
 | An `(unresolved)` item blocks freeze         | Resolve it in the Assumptions Ledger, or accept that freeze will refuse.                    |
 | It stopped on a term you thought was defined | The canon defines it differently. Answer the question; the definition is never overwritten. |
 | The requester is missing from the slice      | It must appear there. Add the row; the requester is never implied.                          |
-| It asks whether a feature already exists     | The spec layer found a candidate row. Answer: change that requirement or add a new one.     |
+| A BR has no `domain`                         | Expected when no active domain fits or the choice is open; the field is optional.           |
+| A BR has no `prd`                            | The BR is not a business requirement. Either link it to one PRD or return `no-business-requirements`. |
+| A PRD conflict is reported                   | Resolve it as a question: merge, withdraw the competing draft or sequence the PCRs.         |
 
 ## License
 
@@ -112,7 +135,7 @@ MIT. See [LICENSE].
 <!-- refs -->
 
 [req-workflow]: ../req-workflow/
+[req-prd]: ../req-prd/
 [grilling]: ../../grilling/
-[srs]: ../../srs/
 [docs/installation.md]: ../../../docs/installation.md
 [LICENSE]: ../../../LICENSE

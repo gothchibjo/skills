@@ -36,12 +36,6 @@ req-workflow apply: one question batch, one write per file, no echo.
     A hit under `requirements/` becomes `glossary:`; any other hit becomes
     `glossary_ref:` while `glossary:` stays `requirements/glossary.md`. Write
     both keys into the header.
-- `spec:` — the optional living requirements specification maintained by the
-  `srs` skill. Resolve it once, in this order and stop at the first hit: the
-  existing `spec:` key; `requirements/spec.md`; `docs/requirements.md`. Record a
-  discovered file as `spec:` (relative to R). No hit leaves the key out and the
-  spec layer stays off — do not ask, and do not create the file: `srs` creates
-  it on its first write.
 - Stakeholders = `R/requirements/stakeholders.md`; create if absent with heading
   `# Stakeholders` and a table
   `| id | actor | role | type | authority | status | source |`. Fixed path, no
@@ -150,13 +144,10 @@ else.
     guard_conditions: { required: true, passed: false }
   requirements: []
   ```
-  When `spec:` was resolved, add the optional spec layer to the skeleton:
-  `pipeline_gates.spec_synced: { required: true, passed: false }` and
-  `spec_effects: []`. Without `spec:`, the skeleton is exactly as shown.
 - Registry row: `| PCR-0001 | <title> | registered | <today> |`.
 
 ## 6. Report back to req-workflow
 
 Return a compact result: `pcr`, record folder path, `slug`, resolved glossary
-paths, the `spec:` path (or "off"), stakeholder registry path, and the note that
-the next event is elicitation round 1.
+paths, stakeholder registry path, and the note that the next event is
+elicitation round 1.

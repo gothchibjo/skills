@@ -28,7 +28,7 @@ via `resume`.
 | implement, continue      | `implement`    | `plan_approved`, `blocked` | guards pre-checked, then code          |
 | blockers cleared, resume | `resume`       | `blocked`                  | guards re-checked                      |
 | REQ-00x is done, verify  | `verify`       | `implementing`             | evidence matrix built, REQs closed     |
-| all REQs closed          | `complete`     | `verifying`                | spec applied, gates pass, `done`       |
+| all REQs closed          | `complete`     | `verifying`                | verification gate passes, `done`       |
 | status                   | `status`       | any                        | report only                            |
 
 Name several REQs in one message (`implement REQ-010..013`) and they are one
@@ -45,11 +45,7 @@ event: one pass over the contract, one guard check per REQ.
   control.
 - **Four gates, in order.** `requirement_freeze` → `plan_approval` →
   `guard_conditions` → `verification_evidence`. Each is flipped by the phase
-  that owns it, never by hand. With the optional spec layer on, a fifth gate,
-  `spec_synced`, is flipped at `complete` after the living spec apply.
-- **The contract also seals `spec_effects`.** When the spec layer is on, those
-  declared effects cannot be edited during development; the only write to the
-  living spec is `srs apply` at `complete`.
+  that owns it, never by hand.
 - **It never writes `01-vision.md` or `02-business.md`,** and never commits.
   Requirements are upstream of development; touching them here would break the
   separation the whole pipeline depends on.
@@ -84,7 +80,6 @@ installation methods.
 | `implement` refused on a plan       | The plan is not approved yet. `plan_approve` needs a human — it will not self-approve. |
 | Stuck in `blocked`                  | Read the Guard Log in `04-plan.md`; the failing guard names its own check.             |
 | `complete` refused                  | Some REQ has no evidence row, or a `waived` row without a recorded reason.             |
-| `complete` refused on `spec_synced` | The spec apply conflicted or a BR has no effect. See the named row and pointer.        |
 
 ## License
 

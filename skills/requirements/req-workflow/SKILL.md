@@ -22,29 +22,36 @@ memory: any session can pick a PCR back up by reading the files.
 - `requirements/README.md` — registry: one row per PCR
   (`| PCR | Title | Status | Updated |`). Its header carries the glossary paths:
   `glossary:` (writable canon, default `requirements/glossary.md`) and optional
-  `glossary_ref:` (an existing project glossary elsewhere, read-only), plus the
-  optional `spec:` path — the living requirements specification maintained by
-  the `srs` skill.
+  `glossary_ref:` (an existing project glossary elsewhere, read-only).
 - `requirements/glossary.md` — project-wide canonical glossary, append-only,
   `G-<nnn>` ids. Written in Phase 1 by req-elicitation; never written in
   Phase 2.
+- `requirements/domains.md` — project-wide business-domain directory,
+  `DOM-<nnn>` ids; rows are immutable except `status`
+  (`active | inactive | superseded-by DOM-<nnn>`). Fixed path: created by
+  req-elicitation on the first confirmed domain.
 - `requirements/stakeholders.md` — project-wide stakeholder registry, `S-<nnn>`
   ids; rows are immutable except `status`
   (`active | inactive | superseded-by S-<nnn>`). Fixed path: req-register
   creates the table, req-elicitation fills it.
+- `requirements/prd.md` — flat product-requirements baseline, one `PRD-<nnn>`
+  section per atomic requirement, with a version history pointing to
+  `PCR-<nnnn>/BR-<n>`. Fixed path; the only writer is req-prd.
 - `requirements/PCR-NNNN-<slug>/01-vision.md` — canonical record `status` in
   front matter + PART A (verbatim vision, immutable) + PART B (Clarification
   Log, append-only).
-- `.../02-business.md` — the BR document: `draft → proposed → approved`,
+- `.../02-business.md` — the BR document: `draft → proposed → approved`, or
+  `rejected` when the PCR is cancelled before approval,
   `revisions[]`, `approved_by/at`, plus the Terms Used in This PCR and
   Stakeholders for This Change slices.
 - `.../03-technical.yaml` — machine-readable technical spec: `draft → frozen`;
-  carries the four pipeline gates and, when the spec layer is on, the fifth
-  `spec_synced` gate plus `spec_effects`.
+  carries the 4 pipeline gates.
 
 ## States (canonical, in `01-vision.md` front matter `status`)
 
 `registered → elicitation → br_review → br_approved → technical → frozen`
+
+`cancelled` is terminal: the PCR stops without delivering its change.
 
 ## 1. Resolve the target record
 
@@ -59,8 +66,8 @@ memory: any session can pick a PCR back up by reading the files.
 Classification needs metadata, not documents. Read:
 
 - `01-vision.md` and `02-business.md` front matter (`status`);
-- the target PCR's registry row, and the `glossary:` / `glossary_ref:` / `spec:`
-  keys in the registry header;
+- the target PCR's registry row, and the `glossary:` / `glossary_ref:` keys in
+  the registry header;
 - `03-technical.yaml` top-level keys and `pipeline_gates` only — never the
   `requirements[]` array.
 
@@ -87,6 +94,7 @@ same bytes.
 | revisions / comments / rework it + content                           | feedback  | br_review, br_approved, technical (while BR = proposed) | br_review (BR → proposed, `revisions[]`)   |
 | technical requirements / tech spec / write the spec                  | technical | br_approved (proposed → structural draft only)          | technical                                  |
 | freeze / seal it                                                     | freeze    | technical                                               | frozen                                     |
+| cancel PCR / withdraw PCR / decline PCR                              | cancel    | registered, elicitation, br_review, br_approved, technical, frozen | cancelled                         |
 | status / what's next                                                 | status    | any                                                     | —                                          |
 
 Unrecognized message with a known record: infer the most consistent event; if
@@ -107,36 +115,59 @@ in the dispatch — the phase reads what it needs itself.
 - `new` → `req-register`, then immediately `req-elicitation` (round 1); record
   status `elicitation`.
 - `continue` / `answers` → `req-elicitation`; if it reports the BR was composed,
-  set status `br_review`.
+  set status `br_review`. If it reports `no-business-requirements`, set the PCR
+  and registry row to `cancelled` with the reason “technical work, no product
+  requirement”, set `02-business.md` to `rejected` if it exists, and do not
+  create a PRD or a technical contract.
 - `approve` → first resolve who is approving against
   `requirements/stakeholders.md`: the named actor must match exactly one active
   row with `authority: decision-maker`. No name, no match, several matches, or a
   non-decision-maker → stop and ask; add or correct the row from the answer,
-  never guess. Then set `status: approved`, `approved_by: <actor> (S-<nnn>)`,
-  `approved_at` in `02-business.md`; status `br_approved`.
+  never guess. Then grep `02-business.md` for `- domain:`; if there are matches,
+  read `requirements/domains.md` and validate each one by the rules of
+  req-elicitation §9. An error stops the event before `approved` is written and
+  names the BR id, the `domain` field and the reason. Then show the PRD impact
+  report and wait for a separate explicit confirmation of every changed PRD.
+  If BR text changed since the report was produced, re-run req-prd `impact`
+  first. Call req-prd `commit`. If the commit fails, stop and leave the BR
+  pending. On success, write `status: approved`,
+  `approved_by: <actor> (S-<nnn>)` and `approved_at` in `02-business.md`; status
+  `br_approved`. Run req-prd `validate` after the write; a validation error
+  remains a blocker, not a warning.
 - `feedback` → in `02-business.md` append to `revisions` `{at, by, note}`, set
   `status: proposed`; record status `br_review`; route content to
-  `req-elicitation` only if BR wording needs rework.
+  `req-elicitation` only if BR wording needs rework. A PRD draft touched by the
+  rework is updated through req-prd.
 - `technical` → `req-technical-spec`; status `technical`.
-- `freeze` → `req-technical-spec`; on success status `frozen`.
-- `status` → skip dispatch, report from §2 metadata and stop. Do not read the
-  documents to answer it.
+- `freeze` → `req-technical-spec`, which re-checks BR domains before sealing; on
+  success status `frozen`.
+- `cancel` → first check the Evidence Matrix and the Guard Log when
+  `04-plan.md` exists. If any REQ has `done` or `waived` evidence, refuse:
+  cancellation after partial implementation needs a remediation PCR. Otherwise
+  call req-prd `reject`; it rejects the PCR's PRD versions and restores the
+  previous effective version. If the BR document is not `approved`, set it to
+  `rejected`; if it was approved, keep `approved` as the historical decision.
+  Set `01-vision.md` and the registry row to `cancelled`, and add the reason to
+  the record. No PRD is created for a PCR that never had a business effect.
+- `status` → call req-prd `status` for PRD counts and open conflicts, combine it
+  with the §2 metadata, report, and stop. Do not read PRD bodies to answer it.
 
 After every transition update the registry row (`status`, `updated: <today>`).
 
 ## 5. Report — once per event
 
-The phase returns a compact result: `outcome`, changed paths, blockers, and any
-text the user must see verbatim (a clarification round, a coverage table, a
-failing gate). Phases do not address the user themselves. You relay that text as
-written and add: record path, what just happened, current state, and the next
-legal action. Call out any open glossary conflict. Always end with the record
-path (e.g. `requirements/PCR-0001-invoice-export/`) so the process resumes
-trivially later.
+The phase returns a compact result: `outcome`, changed paths, PRD ids and
+versions touched, blockers, and any text the user must see verbatim (a
+clarification round, a PRD impact/diff report, a coverage table, a failing
+gate). Phases do not address the user themselves. You relay that text as written
+and add: record path, what just happened, current state, and the next legal
+action. Call out any open glossary conflict. Always end with the record path
+(e.g. `requirements/PCR-0001-invoice-export/`) so the process resumes trivially
+later.
 
 ## 6. Cost discipline
 
-R1–R6 bind this skill and every phase it dispatches. Phase skills inherit them
+R1–R7 bind this skill and every phase it dispatches. Phase skills inherit them
 by reference instead of restating them.
 
 - **R1 Sliced reads.** Read the smallest span that answers the question: front
@@ -157,6 +188,9 @@ by reference instead of restating them.
   or a sliced read before a subagent. A subagent is for genuinely multi-file
   exploration and answers in a short digest; it never replaces reading a file
   whose path you already know.
+- **R7 PRD is a service.** Never read or write `prd.md` directly here. Call
+  req-prd with the operation, PCR and BR ids; it owns the file and its
+  validation.
 
 ## Notes
 
@@ -175,11 +209,14 @@ by reference instead of restating them.
   Phase 2 fails a guard (`blocked`) and, if the meaning must change, returns
   here as a new PCR. `glossary_ref:` is read-only — the pipeline never writes
   it.
+- `prd.md` is the product baseline, not a second BR document. Each BR carries
+  one `- prd: PRD-<nnn>` link; the version history is the only place that
+  records created, changed, removed or reinstated. There is no confirmation
+  BR: a PCR with no product effect is technical work, and a non-functional
+  requirement is included only after an explicit question.
+- The baseline reconstruct and its historical audit are one-off activities
+  outside this state machine. They do not add statuses, gates or steps here.
 - Stakeholder inconsistencies are warnings, with one exception: ambiguous
   approval authority stops `approve`. A duplicate actor row, an inactive
   participant or conflicting positions are reported and asked, never blocking.
   The registry is a roster, not history: rows change only by `status`.
-- The optional spec layer is declared, not written, in Phase 1: with `spec:` in
-  the registry header, `technical` authors `spec_effects` and `freeze` checks
-  their BR coverage. The document itself is as-built and is updated by
-  `req-verification` at `complete`, never here.

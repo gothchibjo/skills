@@ -53,30 +53,26 @@ the [Agent Skills spec] can run them.
 | [req-workflow]       | may pick it up | `/requirements` | Phase 1 entry point. Registers a customer vision as a PCR, elicits clarifications, approves business requirements, generates and freezes the technical spec. |
 | [req-register]       | never          |                 | Creates the PCR record: vision verbatim as PART A, empty clarification log, skeletons.                                                                       |
 | [req-elicitation]    | never          |                 | Runs the clarification interview, appends every round to PART B, writes the business requirements once the frontier is empty.                                |
-| [req-technical-spec] | never          |                 | Deterministic BR to REQ mapping, coverage report, YAML validation, the requirement-freeze gate.                                                              |
+| [req-prd]            | never          |                 | Maintains the flat product baseline: PRD impact, draft and approved versions, implementation status, cancellation and validation.                              |
+| [req-technical-spec] | never          |                 | Deterministic BR to REQ mapping, PRD-link validation, coverage report, YAML validation, the requirement-freeze gate.                                         |
 | [req-develop]        | may pick it up | `/develop`      | Phase 2 entry point. Plans from a frozen contract, requires plan approval, guards every step, gates completion on evidence.                                  |
 | [req-plan]           | never          |                 | Per-REQ task breakdown, topological order, the evidence each REQ must produce, the plan-approval gate.                                                       |
 | [req-guards]         | never          |                 | Checks `guard_conditions` before each implementation step and blocks on violations.                                                                          |
-| [req-verification]   | never          |                 | Closes each REQ only with matching evidence; builds the BR to REQ to evidence chain.                                                                         |
+| [req-verification]   | never          |                 | Closes each REQ only with matching evidence; builds the PRD to BR to REQ to evidence chain.                                                                  |
 | [skill-gardener]     | may pick it up | `/gardener`     | Ages skills in and out: archives the unused, restores what was archived by mistake, deletes what has rotted.                                                 |
-| [srs]                | may pick it up | `/spec`         | The product's living, as-built requirements specification; also the optional spec layer of the requirements pipeline.                                        |
 
 ## The requirements pipeline
 
 Some of these skills are one process in two phases: `req-workflow` takes an
 incoming vision to a frozen contract, `req-develop` takes that contract to
-verified code. They only make sense installed together, and the phase skills are
-never invoked on their own — the entry point dispatches them.
+verified code. `req-prd` is the shared product-baseline service behind the
+requirements phases. They only make sense installed together, and the phase
+skills are never invoked on their own — the entry point dispatches them.
 
 States live in the record files, never in the agent's memory, so any session
 resumes a PCR by reading the folder. Four gates hold the process together:
 `requirement_freeze` → `plan_approval` → `guard_conditions` →
 `verification_evidence`.
-
-The pipeline can optionally keep a living, as-built specification through [srs]:
-set `spec:` in the registry header, and a fifth gate, `spec_synced`, holds
-`complete` until the spec reflects the contract. Without `spec:`, the pipeline
-behaves exactly as before.
 
 **[skills/requirements/README.md]** — the state diagram, the record layout,
 which skill dispatches which, and the gates.
@@ -101,15 +97,14 @@ OpenCode command wrappers live in [command/]. The `skills` CLI does not install
 these — they are a few lines each and trivially copied by hand.
 `docs/installation.md` has the one-liner.
 
-| Command          | Skill              | Purpose                                         |
-| :--------------- | :----------------- | :---------------------------------------------- |
-| `/commit [push]` | `commit`           | Generate a commit message and commit.           |
-| `/mr [target]`   | `merge-request`    | Open a merge request for the current branch.    |
-| `/requirements`  | `req-workflow`     | Drive the requirements state machine.           |
-| `/develop`       | `req-develop`      | Drive the development state machine.            |
-| `/spec`          | `srs`              | Maintain the living requirements specification. |
-| `/observer`      | `pattern-observer` | Find repeated work worth a skill.               |
-| `/gardener`      | `skill-gardener`   | Archive and restore skills by usage.            |
+| Command          | Skill              | Purpose                                      |
+| :--------------- | :----------------- | :------------------------------------------- |
+| `/commit [push]` | `commit`           | Generate a commit message and commit.        |
+| `/mr [target]`   | `merge-request`    | Open a merge request for the current branch. |
+| `/requirements`  | `req-workflow`     | Drive the requirements state machine.        |
+| `/develop`       | `req-develop`      | Drive the development state machine.         |
+| `/observer`      | `pattern-observer` | Find repeated work worth a skill.            |
+| `/gardener`      | `skill-gardener`   | Archive and restore skills by usage.         |
 
 ## Agents
 
@@ -144,12 +139,12 @@ MIT. See [LICENSE]. Vendored third-party skills keep their own copyrights in
 [req-workflow]: skills/requirements/req-workflow/
 [req-register]: skills/requirements/req-register/
 [req-elicitation]: skills/requirements/req-elicitation/
+[req-prd]: skills/requirements/req-prd/
 [req-technical-spec]: skills/requirements/req-technical-spec/
 [req-develop]: skills/requirements/req-develop/
 [req-plan]: skills/requirements/req-plan/
 [req-guards]: skills/requirements/req-guards/
 [req-verification]: skills/requirements/req-verification/
-[srs]: skills/srs/
 [skill-gardener]: skills/skill-gardener/
 [skills/requirements/README.md]: skills/requirements/README.md
 [command/]: command/
