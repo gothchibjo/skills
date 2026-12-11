@@ -2,8 +2,8 @@
 name: req-technical-spec
 description:
   "Generate the machine-readable 03-technical.yaml from a PCR's business
-  requirements: deterministic BR→REQ mapping, coverage report, glossary
-  validation, YAML validation, and the Requirement Freeze gate. Phase of
+  requirements: deterministic BR→REQ mapping, coverage report, glossary and
+  domain validation, YAML validation, and the Requirement Freeze gate. Phase of
   req-workflow; load only via the Skill tool from req-workflow."
 disable-model-invocation: true
 metadata:
@@ -23,17 +23,18 @@ PCR. Cost rules R1–R6 from req-workflow apply.
   mapping, and this is the one event that legitimately needs all of it. Do not
   read `01-vision.md`: sources already reach you through the BRs' `traces to`
   lines.
-- `spec:` (optional): when the registry header names one, grep the spec for the
-  behavior of each BR to find the effect target and its `expect` pointer. Never
-  read the whole document: a few rows per BR is enough, and a hit is a
-  candidate, not a decision (see §Spec effects).
+- `technical`: before mapping, call req-prd `validate`. Every BR must carry
+  exactly one `- prd: PRD-<nnn>` line and that PRD must carry a version sourced
+  from the BR. A missing or mismatched link is a coverage hole: report it and
+  stop; do not generate the YAML.
 - `freeze`: read the top-level keys of `03-technical.yaml`, its `glossary`
-  block, and the **Terms Used in This PCR** slice of `02-business.md` — both are
-  small and bounded, and the slice is what the conflict check compares against
-  the canon. Resolve every `G-<nnn>` in the slice by grepping the canon, then
-  grep the ledger in the record's `02-business.md` for `(unresolved)`. Do not
-  re-read the generated REQ set. When `spec:` is set, also check the
-  `spec_effects` coverage and the `spec_synced` gate.
+  block, and the **Terms Used in This PCR** slice of `02-business.md` — the
+  glossary block and the slice are small and bounded, and the slice is what the
+  conflict check compares against the canon. Resolve every `G-<nnn>` in the
+  slice by grepping the canon, then grep the ledger in the record's
+  `02-business.md` for `(unresolved)`. For domains, grep `02-business.md` for
+  `- domain:`; if there are matches, read `requirements/domains.md` and validate
+  each one. Do not re-read the generated REQ set.
 - Glossary: grep the canon named by the registry header (`glossary:`, default
   `requirements/glossary.md`, plus read-only `glossary_ref:`) for each term in
   play. Never read it whole.
@@ -46,9 +47,9 @@ Map every business requirement to REQ entries.
 
 - `approved` → full generation (all fields below).
 - `proposed` → structural draft only:
-  `id, traces_to, type, title, description, priority, acceptance_criteria`; omit
-  `verification`, `guard_conditions`, `size_hint`, `glossary`, `spec_effects`.
-  Report that a full regeneration is required after approval.
+  `id, traces_to, type, title, description, priority, acceptance_criteria`, `ui` when it applies; omit `verification`,
+  `guard_conditions`, `size_hint`, `glossary`. Report that a full regeneration is required
+  after approval.
 - `draft` → do not generate; report that the BR document must reach at least
   `proposed` first.
 
@@ -59,6 +60,10 @@ Map every business requirement to REQ entries.
 - Every `BR-<n>` maps to ≥1 REQ; every REQ `traces_to` ≥1 BR. A BR without a
   REQ, or a REQ without a BR, is a coverage hole — report it, never drop it
   silently.
+- Every BR has exactly one `- prd:` line. The chain is
+  `PRD → BR → REQ → evidence`; a BR without a PRD, two PRDs, or a PRD without a
+  version from that BR is a coverage hole. REQs do not repeat the PRD id: it is
+  reached through `traces_to`.
 - `type` from the BR nature: `functional` (a behavior), `non-functional`
   (performance/security/scalability/usability), `business-rule` (a rule/policy),
   `constraint` (a fixed boundary).
@@ -80,6 +85,11 @@ Map every business requirement to REQ entries.
   referencing it.
 - `size_hint`: `xs | s | m | l` heuristic from description breadth and
   dependency count.
+- `ui` (optional): `true` when the REQ defines an interaction with a user
+  interface or the presentation of information in that interface. Emit `true`
+  for a UI REQ and omit the key otherwise; `ui: false` is accepted as equivalent
+  to omission. One BR may yield both UI and non-UI REQs. A REQ does not copy the
+  business domain: it is reached through the BR in `traces_to`.
 - `pipeline_gates.plan_approval` / `verification_evidence` / `guard_conditions`:
   leave `passed: false` here — Phase 2 (development pipeline) flips them.
 
@@ -99,7 +109,7 @@ Map every business requirement to REQ entries.
   ```yaml
   glossary:
     - id: G-001
-      term: order
+      term: заказ
       definition: <copied from 02-business.md>
   ```
 
@@ -107,40 +117,6 @@ Map every business requirement to REQ entries.
 
 - A conflict already recorded as `(unresolved)` in the Assumptions Ledger is a
   freeze blocker; do not duplicate it as a guard condition.
-
-### Spec effects (optional)
-
-When the registry header names `spec:`, every `BR-<n>` gets at least one entry
-in the top-level `spec_effects` list. Skip this section when `spec:` is absent.
-
-```yaml
-spec_effects:
-  - br: BR-01
-    op: modify # create | modify | retire | none
-    sr: SR-017 # modify/retire
-    text: "..." # create/modify: the current requirement wording
-    expect: PCR-0002/BR-04 # modify/retire: the row's current pointer
-  - br: BR-02
-    op: none
-    note: "internal refactor, no product behavior"
-```
-
-- `op` is the BR's effect on the product, not on the code: `create` a behavior
-  the spec does not have, `modify` an existing row, `retire` a removed row,
-  `none` only when the product's visible behavior does not change (a reason is
-  required).
-- Find the target by grepping the spec for the behavior. One clear row → use it.
-  Two plausible rows, or a new behavior that might duplicate one → ask; a
-  duplicate is a `modify`, never a second `create`.
-- `expect` is the non-empty pointer of the target row (`last`, else `origin`) —
-  the concurrency check the apply will enforce.
-- `create` needs the existing `##` area the row belongs to; never invent a
-  domain.
-- A BR mapping to several rows gets several entries. Every BR needs at least one
-  entry; the coverage report lists `BR → op → SR` (ids only) and flags any
-  ambiguous mapping as an open question.
-- Do not apply the effects here and do not edit the spec: the document is
-  as-built, and `req-verification` applies the list at `complete`.
 
 ### Write and verify
 
@@ -153,30 +129,37 @@ spec_effects:
   error is the only signal you need.
 - Coverage report: return it to req-workflow, which shows it — BR→REQ mapping as
   a two-column table of ids, plus orphans, non-verifiable acceptance criteria,
-  unresolved assumptions carried as guards, glossary terms included, any open
-  conflict, and — when the spec is enabled — the `BR → op → SR` effect list. Ids
-  and counts only — no restating descriptions.
-- Do not modify `01-vision.md`, `02-business.md`, or the spec.
+  unresolved assumptions carried as guards, glossary terms included, PRD ids
+  covered and any open conflict. Ids and counts only — no restating
+  descriptions.
+- Do not modify `01-vision.md` or `02-business.md`.
 
 ## Event: freeze — seal
 
-Allowed only when these hold:
+Allowed only when all four hold:
 
 - BR status = `approved`;
 - the Assumptions Ledger has no `(unresolved)` items;
 - the terms slice has no open conflict with the canon;
-- when `spec:` is set: every BR has at least one `spec_effects` entry, and
-  `pipeline_gates.spec_synced` exists with `passed: false`.
+- every BR `domain` that is present matches one `active` row in
+  `requirements/domains.md` by the rules of req-elicitation §9;
+- every BR has exactly one `- prd:` link and the PRD has an effective version
+  whose source is that BR (run req-prd `validate`).
 
 Otherwise refuse and name the failing gate (approve the BR, resolve the ledger,
-resolve the term conflict, or complete the spec effects). Before sealing, check
-that every `glossary` entry in the YAML matches the definition in
-`02-business.md`; a mismatch is drift — refuse and regenerate. On success:
+resolve the term conflict, fix the BR domain or repair the PRD link). A `domain`
+error stops freeze before `frozen` is written; the approved BR stays
+`approved`. The diagnostic names the BR id, the `domain` field and the reason.
+Before sealing, check that every `glossary` entry in the YAML matches the
+definition in `02-business.md`; a mismatch is drift — refuse and regenerate. On
+success:
 
 - Edit the YAML in place: `status: frozen`, `frozen_by: <who>`,
   `frozen_at: <today>`, `pipeline_gates.requirement_freeze.passed: true`. Change
-  those keys only. When the spec layer is on, `pipeline_gates.spec_synced` stays
-  `false`: the document is as-built and is applied at `complete`.
+  those keys only.
+- `domain` is checked at approval and freeze. A frozen contract remains valid
+  without `domain` or `ui`, needs no migration, and is not re-validated when a
+  domain is later superseded or deactivated.
 - A frozen spec is sealed: later `technical` events are refused — scope change
   at this point requires a new PCR (change control, Phase 2).
-- Report `frozen` back to req-workflow.
+- Report `frozen` back to req-workflow, including the PRD ids covered.

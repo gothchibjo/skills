@@ -3,9 +3,9 @@ name: req-elicitation
 description:
   "Clarify and formalize business requirements for a PCR: run the grilling
   interview in rounds, append each round to PART B as CL entries, and author
-  02-business.md once the frontier is empty. Maintains the glossary canon and the
-  stakeholder registry with stable ids. Phase of req-workflow; load only via the
-  Skill tool from req-workflow."
+  02-business.md once the frontier is empty. Maintains the glossary canon, the
+  domain registry and the stakeholder registry with stable ids. Phase of
+  req-workflow; load only via the Skill tool from req-workflow."
 disable-model-invocation: true
 metadata:
   protected: "true"
@@ -26,32 +26,34 @@ phase needs.
   any `(awaiting)` entry — grep for `### CL-` and `(awaiting)`, do not read PART
   B whole. `02-business.md` front matter only.
 - **Authoring the BR (§6).** Now read PART B once — every answered round — and
-  the `02-business.md` sections being rewritten. This is the second legitimate
-  whole-document read in Phase 1: it happens once per BR revision, not once per
-  event.
+  the `02-business.md` sections being rewritten, plus `requirements/domains.md`
+  when assigning a domain. This is the second legitimate whole-document read in
+  Phase 1: it happens once per BR revision, not once per event.
 - **A term in play.** grep the canon (and `glossary_ref:`) for the term, its
   aliases and its id — never read the whole glossary, which is project-wide and
   keeps growing.
 - **An actor in play.** grep `requirements/stakeholders.md` for the name — never
   read the roster whole.
-- **The optional spec.** When the registry header names `spec:`, call `srs find`
-  with the vision's keywords before round 1 and use the returned rows (id, text,
-  `origin`/`last`) as context: an existing row turns "build this" into "change
-  that". Never read the whole document.
+- **A domain in play.** grep `requirements/domains.md` for the term and id; the
+  file may be absent until the first domain is confirmed.
+- **A PRD in play.** Do not read `prd.md` directly. Call req-prd `impact` after
+  the BR draft is composed; it returns the PRD mapping and conflict report.
 - **`status`-style resume.** Front matter, the awaiting marker and the open
   questions from grep are enough; no body reads.
 
-Then derive the next ids without reading either project-wide file to the end:
+Then derive the next ids without reading any project-wide file to the end:
 
 ```bash
-# next CL / G / S, without reading the file to the end
+# next CL / G / DOM / S, without reading a file to the end
 grep -o 'CL-[0-9]*' 01-vision.md | grep -o '[0-9]*' | sort -n | tail -1
 grep -o 'G-[0-9]*' <canon> | grep -o '[0-9]*' | sort -n | tail -1
+grep -o 'DOM-[0-9]*' requirements/domains.md | grep -o '[0-9]*' | sort -n | tail -1
 grep -o 'S-[0-9]*' requirements/stakeholders.md | grep -o '[0-9]*' | sort -n | tail -1
 ```
 
-Zero-pad to 3 for `G` and `S`, none for `CL`. If `stakeholders.md` is absent,
-create it with heading `# Stakeholders` and the registry table header.
+Zero-pad to 3 for `G`, `DOM` and `S`, none for `CL`. If `stakeholders.md` is
+absent, create it with heading `# Stakeholders` and the registry table header.
+`domains.md` may be absent; skip its line until the first domain is confirmed.
 
 ## 2. Interpret the event
 
@@ -76,9 +78,6 @@ whole frontier in one round: number each question and give a recommended answer
 - A term that the canon or `glossary_ref:` defines differently (same term or
   alias, other meaning) is a contradiction: ask a numbered question quoting both
   definitions. Never resolve it by overwriting the canon.
-- A spec row found by `srs find` means the product may already implement the
-  behavior. That is a question, not an assumption: ask whether this PCR changes
-  the existing requirement or adds a new one.
 - Who is affected, who decides, who can block, and what each wants from this
   change are domain decisions: ask them. Never infer a person's role or
   authority.
@@ -106,6 +105,11 @@ When answers arrive, append them under that CL and flip the heading marker to
   never edited. The terminal user is the authoritative customer proxy; the
   distinction keeps the record honest about what is verbatim versus relayed.
 
+Domain decisions that are not a question round use the same append-only style. A
+confirmed assignment is `> DOMAIN (confirmed): <term> (DOM-<nnn>) — <actor>`. An
+ambiguous one lists each candidate and its ground:
+`> DOMAIN (open): <term> (DOM-<nnn>) — <ground>; ...`.
+
 ## 5. Converge
 
 Done when the frontier is empty — no spec-changing question left. Then stop
@@ -128,9 +132,9 @@ sections whose text did not change.
   `S-<nnn>` id; the requester from `01-vision.md` must appear.
 
   ```markdown
-  | id    | actor      | interest in this change                | position |
-  | :---- | :--------- | :------------------------------------- | :------- |
-  | S-001 | Accounting | Needs VAT export, or will not sign off | blocks   |
+  | id    | actor       | interest in this change               | position |
+  | :---- | :---------- | :------------------------------------ | :------- |
+  | S-001 | Бухгалтерия | Нужен экспорт с НДС, иначе не подпишет | blocks   |
   ```
 
   `position`: `supports | neutral | blocks`. Identity, role and authority live
@@ -142,10 +146,10 @@ sections whose text did not change.
   is the seal, so later canon edits cannot change what this contract means.
 
   ```markdown
-  | id    | term     | definition (as used) | origin          |
-  | :---- | :------- | :------------------- | :-------------- |
-  | G-001 | order    | ...                  | canon           |
-  | G-014 | preorder | ...                  | new in PCR-0001 |
+  | id    | term      | definition (as used) | origin          |
+  | :---- | :-------- | :------------------- | :-------------- |
+  | G-001 | заказ     | ...                  | canon           |
+  | G-014 | предзаказ | ...                  | new in PCR-0001 |
   ```
 
 - **Assumptions Ledger** — table: assumption/decision, source (`[V §x]` /
@@ -156,6 +160,18 @@ sections whose text did not change.
     per requirement, sorted by priority. Cross-check for internal contradictions
     — a contradiction is resolved via a question round or marked unresolved,
     never silently dropped.
+  - Apply this atomicity test to every candidate BR:
+    1. Name exactly one observable business outcome, rule, or service level.
+    2. List all acceptance criteria; all must verify that same outcome.
+    3. If any part can be accepted, rejected, prioritized, or changed
+       independently — split.
+    4. If the difference is only UI/API/storage/integration — keep one BR.
+    5. If a qualifying rule only constrains the same outcome — keep it as a
+       criterion or guard.
+    6. If a prerequisite has independent business value — separate BR with
+       `depends on`.
+  - The same test applies to the PRD: one PRD is one atomic requirement. If a
+    BR needs two independently changeable PRDs, the BR is not atomic.
   - Format per BR:
     ```markdown
     ### BR-01 — <short title>
@@ -167,12 +183,43 @@ sections whose text did not change.
     - acceptance criteria (business): <measurable outcome or rule>
     - traces to: [V §x], [CL-n]
     - depends on: BR-0x (or none)
+    - domain: <domain term> (DOM-NNN)
+    - prd: PRD-NNN
     ```
+
+  - `domain` is optional: omit the line when none applies. When present it goes
+    immediately after `depends on` and is assigned per §9. One BR carries at
+    most one primary domain.
+  - `prd` is required and carries exactly one id. The PRD id is allocated by
+    req-prd `impact`: a new requirement gets the next unused `PRD-<nnn>`, an
+    existing one gets its current id. The operation — created, changed, removed
+    or reinstated — is recorded in the PRD history, not repeated in the BR.
+  - A BR that only confirms existing behaviour is not a business requirement.
+    A PCR with no product effect is technical work; do not invent a BR for it.
+  - If the PCR has no functional product change but carries a non-functional
+    system requirement, ask explicitly whether it belongs in the product
+    baseline. If the answer is yes, write it as an atomic BR with a PRD link; if
+    no, return a no-business-requirement result to req-workflow.
   - Sort: `must` first, then `should`, then `could`.
 
 Traceability backstop: every BR cites at least one source (`[V §x]` or
 `[CL-n]`); anything unsourced is sourced, turned into an unanswered question, or
 listed in the Assumptions Ledger.
+
+### PRD impact and drafts
+
+Compose the BR list in memory first. Call req-prd `impact` with the PCR and the
+candidate BRs (title, description, acceptance criteria, domain). It returns one
+PRD id per BR, the current text of every affected PRD, and conflicts with other
+PCRs. Put every conflict to the user as a clarification question; never resolve
+a cross-PCR conflict silently. Then write `02-business.md` once, with the
+allocated `- prd:` line in every BR. When the mapping is clean and the user has
+answered the PRD questions, call req-prd `draft` to write one draft version per
+BR. Then return to req-workflow that the BR is composed and ready for
+`br_review`.
+
+If the user says the PCR has no product effect, return
+`no-business-requirements` with the NFR question. Do not create a PRD draft.
 
 ## 7. Maintain the canon
 
@@ -181,9 +228,9 @@ it does not exist, create it with the heading `# Project Glossary` and this
 table header. One table, append-only:
 
 ```markdown
-| id    | term  | aliases        | definition | source              | status |
-| :---- | :---- | :------------- | :--------- | :------------------ | :----- |
-| G-001 | order | purchase order | ...        | PCR-0001/2026-11-25 | active |
+| id    | term  | aliases | definition | source              | status |
+| :---- | :---- | :------ | :--------- | :------------------ | :----- |
+| G-001 | заказ | order   | ...        | PCR-0001/2026-11-25 | active |
 ```
 
 - Match by id, then by term or alias, case-insensitively. A term already defined
@@ -209,9 +256,9 @@ table header. One table, append-only:
 `requirements/stakeholders.md`, one table. Rows are immutable except `status`:
 
 ```markdown
-| id    | actor      | role         | type     | authority      | status | source              |
-| :---- | :--------- | :----------- | :------- | :------------- | :----- | :------------------ |
-| S-001 | Accounting | finance team | internal | decision-maker | active | PCR-0001/2026-11-25 |
+| id    | actor       | role         | type     | authority      | status | source              |
+| :---- | :---------- | :----------- | :------- | :------------- | :----- | :------------------ |
+| S-001 | Бухгалтерия | finance team | internal | decision-maker | active | PCR-0001/2026-11-25 |
 ```
 
 - `type`: `internal | external`; `authority`:
@@ -230,10 +277,47 @@ table header. One table, append-only:
 - Approval authority is the one hard check, and it belongs to req-workflow's
   `approve` step, not here.
 
-## 9. Report back to req-workflow
+## 9. Maintain the domain registry
+
+`requirements/domains.md` is the project's flat registry of business domains and
+the only source of allowed `domain` values. Create it on the first confirmed row
+with the heading `# Project Domains` and this table header. One table,
+append-only:
+
+```markdown
+| id      | term                | definition                                               | source              | status |
+| :------ | :------------------ | :------------------------------------------------------- | :------------------ | :----- |
+| DOM-001 | Управление заказами | Охватывает правила создания, изменения и отмены заказов. | PCR-0001/2026-11-25 | active |
+```
+
+- **Purpose.** Match the BR's rule or outcome against the `definition` of active
+  domains. Assign the only suitable domain automatically; write it as
+  `<term> (DOM-NNN)`. When several match, record the candidates and their
+  grounds in the clarification log (§4) and leave `domain` out until one is
+  confirmed. Omit it when none fits or the choice is still open. A result
+  spanning several areas may carry a domain only when it is agreed which area
+  owns it.
+- **Creation.** The user or the agent may propose a domain during elicitation. A
+  project representative confirms its name and boundaries, and the agent records
+  the decision in the clarification log. An existing domain is referenced by its
+  id. For a new one, append a row with the next unused `DOM-NNN`,
+  `source: PCR-<nnnn>/<today>` and `status: active`. The file is created when
+  the first row is confirmed.
+- **Maintenance.** Only `status` changes on an existing row. An agreed change of
+  name or boundaries appends a new row and flips the old one to
+  `superseded-by DOM-<nnn>`. A domain going out of use becomes `inactive`.
+- **Validation.** If `domain` is present, its term and id must exactly match one
+  `active` row. A filled field with no `domains.md`, an unknown, inactive or
+  superseded id, and a term mismatch are all errors. Every diagnostic names the
+  BR id, the `domain` field and the reason. Run this check when authoring the
+  BR; the approval and freeze gates apply the same rule.
+
+## 10. Report back to req-workflow
 
 Return a compact result: the round text verbatim when a CL is awaiting answers
-(req-workflow shows it), BR composed (ready for `br_review`), or an error. Name
-any open glossary conflict, the terms added to the canon, the stakeholder rows
-added or changed, and the spec rows consulted when `spec:` is set. Do not
-address the user — req-workflow owns that.
+(req-workflow shows it), BR composed (ready for `br_review`),
+`no-business-requirements`, or an error. Name any open glossary conflict, the
+terms added to the canon, the domains added or changed, any domain assignment
+left open, the PRD ids and draft versions created, every PRD conflict, and the
+stakeholder rows added or changed. Do not address the user — req-workflow owns
+that.

@@ -26,15 +26,11 @@ record files, never in memory; any session resumes by reading them.
   development starts.
 - `.../03-technical.yaml` — the frozen contract: 15+ `requirements[]`,
   `pipeline_gates`, and an optional `glossary` block of load-bearing term
-  definitions. When the optional spec layer is on (`spec:` in the registry
-  header), the contract also carries `spec_effects` and the fifth gate
-  `spec_synced`. **Contract texts are sealed** — including the glossary
-  definitions and `spec_effects`: gate flags inside `pipeline_gates` are
-  execution bookkeeping and may flip; REQ
-  `title/description/acceptance_criteria/...`, glossary definitions and the
-  declared spec effects may NOT be edited (change control → REQ-015). When the
-  block is present, it outranks `requirements/glossary.md`, which may have moved
-  on.
+  definitions. **Contract texts are sealed** — including the glossary
+  definitions: gate flags inside `pipeline_gates` are execution bookkeeping and
+  may flip; REQ `title/description/acceptance_criteria/...` and glossary
+  definitions may NOT be edited (change control → REQ-015). When the block is
+  present, it outranks `requirements/glossary.md`, which may have moved on.
 - `.../04-plan.md` — the development execution record. Front matter `status` is
   the canonical development state; body holds the plan, the guard log, and the
   evidence matrix.
@@ -43,7 +39,6 @@ record files, never in memory; any session resumes by reading them.
 
 `planning → plan_approved → implementing → verifying → done` (`blocked` is a
 transient state set by req-guards on a guard violation and left via `resume`).
-When the spec layer is on, `done` also requires the fifth gate, `spec_synced`.
 
 ## 1. Resolve the target record
 
@@ -58,9 +53,7 @@ When the spec layer is on, `done` also requires the fifth gate, `spec_synced`.
 ## 2. Read state before acting — metadata only
 
 Read `01-vision.md` `status`, the top-level keys of `03-technical.yaml` and
-`pipeline_gates`, and `04-plan.md` front matter. Report every gate present in
-`pipeline_gates`, including the optional `spec_synced`: a status answer must say
-whether the living-spec step is still owed. Open REQs = every id from
+`pipeline_gates`, and `04-plan.md` front matter. Open REQs = every id from
 `grep -n 'id: REQ-' 03-technical.yaml` minus the ids that already carry a
 `done`/`waived` row in the Evidence Matrix — planned-but-unstarted REQs have no
 matrix row, so the matrix alone cannot answer it. The REQ bodies belong to the
@@ -68,15 +61,15 @@ phase that works on that REQ.
 
 ## 3. Classify the event (priority order)
 
-| User phrase →                                       | Event        | Valid from                         | Result                                                          |
-| :-------------------------------------------------- | :----------- | :--------------------------------- | :-------------------------------------------------------------- |
-| plan / plan the development / write a plan          | plan         | — (record must be frozen)          | planning (04-plan.md written from the frozen spec)              |
-| plan looks good / plan approved / I approve         | plan_approve | planning                           | plan_approved (`plan_approval` gate passed)                     |
-| implement / start / continue / work on REQ-00x (…)  | implement    | plan_approved, blocked, verifying¹ | implementing (guards pre-checked by req-guards)                 |
-| blockers cleared / conditions met / resume          | resume       | blocked                            | implementing (guards re-checked; stays blocked while failing)   |
-| REQ-00x is done / here is the evidence / verify (…) | verify       | implementing                       | verifying (req-verification builds the evidence matrix)         |
-| all REQs closed / contract complete / finish        | complete     | verifying                          | done (evidence gate passed, plus `spec_synced` when configured) |
-| status / what's next                                | status       | any                                | —                                                               |
+| User phrase →                                       | Event        | Valid from                         | Result                                                        |
+| :-------------------------------------------------- | :----------- | :--------------------------------- | :------------------------------------------------------------ |
+| plan / plan the development / write a plan          | plan         | — (record must be frozen)          | planning (04-plan.md written from the frozen spec)            |
+| plan looks good / plan approved / I approve         | plan_approve | planning                           | plan_approved (`plan_approval` gate passed)                   |
+| implement / start / continue / work on REQ-00x (…)  | implement    | plan_approved, blocked, verifying¹ | implementing (guards pre-checked by req-guards)               |
+| blockers cleared / conditions met / resume          | resume       | blocked                            | implementing (guards re-checked; stays blocked while failing) |
+| REQ-00x is done / here is the evidence / verify (…) | verify       | implementing                       | verifying (req-verification builds the evidence matrix)       |
+| all REQs closed / contract complete / finish        | complete     | verifying                          | done (`verification_evidence` gate passed)                    |
+| status / what's next                                | status       | any                                | —                                                             |
 
 Unrecognized message against a frozen record: infer the most consistent event;
 if the transition is illegal, refuse and list the legal events — never silently
@@ -92,9 +85,8 @@ to `implementing`. `complete` is the only way to close the contract from
 
 Invariants: development never runs while `01-vision.md` is not `frozen`; it
 never edits `03-technical.yaml` beyond the `pipeline_gates` flags; any deviation
-from the frozen REQ texts or `spec_effects` is change control → a new PCR via
-req-workflow, not an edit. When the spec layer is on, the only write to the spec
-is `srs apply` at `complete`; the document is never hand-edited in Phase 2.
+from the frozen REQ texts is change control → a new PCR via req-workflow, not an
+edit.
 
 ## 4. Dispatch and persist
 
@@ -112,9 +104,8 @@ in the dispatch — the phase reads the REQ blocks it needs.
   keeps `blocked`.
 - `verify` → `req-verification`; it appends the evidence, sets `04-plan.md`
   `status: verifying`, and closes the REQs it has evidence for.
-- `complete` → `req-verification`; it flips `verification_evidence`, applies
-  `spec_effects` and flips `spec_synced` when the spec layer is on, and sets
-  `done` only when every REQ has matching evidence and every gate is true.
+- `complete` → `req-verification`; it flips `verification_evidence` and sets
+  `done` only when every REQ has matching evidence and all four gates are true.
 - `status` → skip dispatch, report from §2 metadata and stop.
 
 Development never writes to `01-vision.md` or `02-business.md`, and never
