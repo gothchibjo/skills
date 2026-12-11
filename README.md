@@ -59,6 +59,7 @@ the [Agent Skills spec] can run them.
 | [req-guards]         | never          |                 | Checks `guard_conditions` before each implementation step and blocks on violations.                                                                          |
 | [req-verification]   | never          |                 | Closes each REQ only with matching evidence; builds the BR to REQ to evidence chain.                                                                         |
 | [skill-gardener]     | may pick it up | `/gardener`     | Ages skills in and out: archives the unused, restores what was archived by mistake, deletes what has rotted.                                                 |
+| [srs]                | may pick it up | `/spec`         | The product's living, as-built requirements specification; also the optional spec layer of the requirements pipeline.                                        |
 
 ## The requirements pipeline
 
@@ -71,6 +72,11 @@ States live in the record files, never in the agent's memory, so any session
 resumes a PCR by reading the folder. Four gates hold the process together:
 `requirement_freeze` → `plan_approval` → `guard_conditions` →
 `verification_evidence`.
+
+The pipeline can optionally keep a living, as-built specification through [srs]:
+set `spec:` in the registry header, and a fifth gate, `spec_synced`, holds
+`complete` until the spec reflects the contract. Without `spec:`, the pipeline
+behaves exactly as before.
 
 **[skills/requirements/README.md]** — the state diagram, the record layout,
 which skill dispatches which, and the gates.
@@ -95,14 +101,15 @@ OpenCode command wrappers live in [command/]. The `skills` CLI does not install
 these — they are a few lines each and trivially copied by hand.
 `docs/installation.md` has the one-liner.
 
-| Command          | Skill              | Purpose                                      |
-| :--------------- | :----------------- | :------------------------------------------- |
-| `/commit [push]` | `commit`           | Generate a commit message and commit.        |
-| `/mr [target]`   | `merge-request`    | Open a merge request for the current branch. |
-| `/requirements`  | `req-workflow`     | Drive the requirements state machine.        |
-| `/develop`       | `req-develop`      | Drive the development state machine.         |
-| `/observer`      | `pattern-observer` | Find repeated work worth a skill.            |
-| `/gardener`      | `skill-gardener`   | Archive and restore skills by usage.         |
+| Command          | Skill              | Purpose                                         |
+| :--------------- | :----------------- | :---------------------------------------------- |
+| `/commit [push]` | `commit`           | Generate a commit message and commit.           |
+| `/mr [target]`   | `merge-request`    | Open a merge request for the current branch.    |
+| `/requirements`  | `req-workflow`     | Drive the requirements state machine.           |
+| `/develop`       | `req-develop`      | Drive the development state machine.            |
+| `/spec`          | `srs`              | Maintain the living requirements specification. |
+| `/observer`      | `pattern-observer` | Find repeated work worth a skill.               |
+| `/gardener`      | `skill-gardener`   | Archive and restore skills by usage.            |
 
 ## Agents
 
@@ -142,6 +149,7 @@ MIT. See [LICENSE]. Vendored third-party skills keep their own copyrights in
 [req-plan]: skills/requirements/req-plan/
 [req-guards]: skills/requirements/req-guards/
 [req-verification]: skills/requirements/req-verification/
+[srs]: skills/srs/
 [skill-gardener]: skills/skill-gardener/
 [skills/requirements/README.md]: skills/requirements/README.md
 [command/]: command/
